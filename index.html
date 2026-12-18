@@ -58,7 +58,7 @@
     <div class="table-wrap">
       <table aria-label="買い物リスト">
         <thead>
-          <tr><th class="check-cell">購入</th><th>商品</th><th>店</th><th>購入日</th><th class="check-cell">削除</th></tr>
+          <tr><th class="check-cell">購入</th><th>商品</th><th>店<br><select id="shopFilter" aria-label="店で絞り込み"><option value="">すべての店</option></select></th><th>購入日</th><th class="check-cell">削除</th></tr>
         </thead>
         <tbody id="listBody">
           <tr><td class="empty" colspan="5">まだ商品がありません。「追加」から登録してください。</td></tr>
@@ -116,6 +116,7 @@
     const ITEMS_KEY = "shopping-list-items-v1";
     const SHOPS_KEY = "shopping-list-shops-v1";
     const listBody = document.getElementById("listBody");
+    const shopFilter = document.getElementById("shopFilter");
     const addDialog = document.getElementById("addDialog");
     const shopsDialog = document.getElementById("shopsDialog");
     const confirmDeleteDialog = document.getElementById("confirmDeleteDialog");
@@ -180,14 +181,34 @@
         });
     }
 
+    function renderShopFilter() {
+      const current = shopFilter.value;
+      shopFilter.replaceChildren();
+      const allOption = document.createElement("option");
+      allOption.value = "";
+      allOption.textContent = "すべての店";
+      shopFilter.append(allOption);
+
+      shops.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        shopFilter.append(option);
+      });
+
+      shopFilter.value = shops.includes(current) ? current : "";
+    }
+
     function render() {
       listBody.replaceChildren();
-      const ordered = sortedItems();
+      const ordered = sortedItems().filter(({ item }) =>
+        !shopFilter.value || item.shop === shopFilter.value
+      );
       if (!ordered.length) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
         cell.colSpan = 5; cell.className = "empty";
-        cell.textContent = "まだ商品がありません。「追加」から登録してください。";
+        cell.textContent = items.length ? "選択した店の商品はありません。" : "まだ商品がありません。「追加」から登録してください。";
         row.append(cell); listBody.append(row);
         deleteSelectedButton.disabled = true;
         return;
@@ -283,7 +304,7 @@
             alert("この店を使っている商品があるため削除できません。先に商品データを整理してください。");
             return;
           }
-          shops.splice(index, 1); saveShops(); renderShopMaster(); renderShopOptions();
+          shops.splice(index, 1); saveShops(); renderShopMaster(); renderShopOptions(); renderShopFilter(); render();
         });
         li.append(span, remove); list.append(li);
       });
@@ -320,7 +341,7 @@
       if (!name) return;
       if (shops.includes(name)) { alert("その店はすでに登録されています。"); return; }
       shops.push(name); shops.sort((a,b) => a.localeCompare(b, "ja"));
-      saveShops(); shopForm.reset(); renderShopMaster(); renderShopOptions();
+      saveShops(); shopForm.reset(); renderShopMaster(); renderShopOptions(); renderShopFilter();
     });
 
     deleteSelectedButton.addEventListener("click", () => {
@@ -357,7 +378,9 @@
       render();
     });
 
-    saveItems(); saveShops(); render();
+    shopFilter.addEventListener("change", render);
+
+    saveItems(); saveShops(); renderShopFilter(); render();
   </script>
 </body>
 </html>
