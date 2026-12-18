@@ -60,8 +60,8 @@
       .check-cell { width: 34px; }
       th:nth-child(2), td:nth-child(2) { width: 25%; }
       th:nth-child(3), td:nth-child(3) { width: 22%; }
-      th:nth-child(4), td:nth-child(4) { width: auto; }
-      .date { font-size: 10px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+      th:nth-child(4), td:nth-child(4) { width: 19%; }
+      .date { width: 19%; font-size: 9px; white-space: nowrap; letter-spacing: -0.3px; line-height: 1.2; }
       input[type="checkbox"] { width: 18px; height: 18px; }
       #shopFilter { width: 100%; min-width: 0; padding: 4px 2px; font-size: 10px; border-radius: 6px; }
       .empty { padding: 18px 5px; }
@@ -181,6 +181,14 @@
       }).format(date);
     }
 
+    function displayPurchaseDate(value) {
+      if (!value) return "";
+      // Stored values remain unchanged so existing purchase history and sorting are preserved.
+      const match = value.match(/\\d{4}\\/(\\d{2})\\/(\\d{2})\\s+(\\d{2}):(\\d{2})/);
+      if (match) return `${match[1]}/${match[2]} ${match[3]}:${match[4]}`;
+      return value;
+    }
+
     // 購入日なしを上位に商品名順、購入日ありを下位に新しい順で表示。
     function sortedItems() {
       return items.map((item, originalIndex) => ({ item, originalIndex }))
@@ -268,7 +276,7 @@
         productCell.className = "product-name"; productCell.textContent = item.product;
         const shopCell = document.createElement("td"); shopCell.textContent = item.shop;
         const dateCell = document.createElement("td");
-        dateCell.className = "date"; dateCell.textContent = item.purchaseDate || "";
+        dateCell.className = "date"; dateCell.textContent = displayPurchaseDate(item.purchaseDate);
 
         const deleteCell = document.createElement("td");
         deleteCell.className = "check-cell";
