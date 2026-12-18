@@ -46,14 +46,41 @@
 
     /* iPhone 8など幅の小さい画面では、表を横スクロールせず画面幅に収めます。 */
     @media (max-width: 420px) {
-      body { padding: 6px 8px 10px; }
-      main { padding: 8px 0 12px; }
-      header { gap: 6px; margin-bottom: 8px; }
+      html, body { height:100%; }
+      body {
+        height:100vh;
+        height:100dvh;
+        overflow:hidden;
+        padding: 6px 8px 10px;
+      }
+      main {
+        height:100%;
+        min-height:0;
+        display:flex;
+        flex-direction:column;
+        padding: 8px 0 4px;
+        overflow:hidden;
+      }
+      header { flex:0 0 auto; gap: 6px; margin-bottom: 8px; }
       h1 { font-size: 20px; }
       button { padding: 8px 9px; font-size: 12px; border-radius: 8px; }
-      .toolbar { gap: 6px; margin-bottom: 8px; }
-      .table-wrap { overflow-x: hidden; border-radius: 9px; }
+      .toolbar { flex:0 0 auto; gap: 6px; margin-bottom: 8px; }
+      .table-wrap {
+        flex:1 1 auto;
+        min-height:0;
+        overflow-x:hidden;
+        overflow-y:auto;
+        -webkit-overflow-scrolling:touch;
+        overscroll-behavior:contain;
+        border-radius:9px;
+      }
       table { width: 100%; min-width: 0; table-layout: fixed; }
+      thead th {
+        position:sticky;
+        top:0;
+        z-index:2;
+        background:#f9fafb;
+      }
       th, td { padding: 7px 3px; }
       th { font-size: 11px; white-space: normal; }
       td { font-size: 12px; overflow-wrap: anywhere; }
