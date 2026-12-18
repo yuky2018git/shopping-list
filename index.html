@@ -11,7 +11,265 @@
     body {
       margin:0; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
       background:#f7f8fa; color:#172033;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>買い物リスト</title>
+  <style>
+    :root { color-scheme: light; --accent:#2563eb; --line:#e5e7eb; --muted:#6b7280; }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+      background:#f7f8fa; color:#172033;
       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    main { max-width:820px; margin:0 auto; padding:24px 0 40px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+    h1 { font-size:25px; margin:0; }
+    button { border:0; border-radius:10px; padding:11px 15px; font-size:14px; font-weight:600; cursor:pointer; }
+    .primary { color:white; background:var(--accent); }
+    .secondary { color:#273244; background:#eef0f3; }
+    .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+    .table-wrap { overflow-x:auto; background:white; border:1px solid var(--line); border-radius:14px; }
+    table { width:100%; border-collapse:collapse; min-width:480px; }
+    th, td { text-align:left; padding:13px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    th { font-size:13px; color:#4b5563; background:#f9fafb; white-space:nowrap; }
+    td { font-size:15px; }
+    tbody tr:last-child td { border-bottom:0; }
+    .check-cell { width:44px; text-align:center; }
+    input[type="checkbox"] { width:22px; height:22px; accent-color:var(--accent); cursor:pointer; vertical-align:middle; }
+    .purchased td:not(.check-cell) { color:#8b93a1; }
+    .purchased .product-name { text-decoration:line-through; }
+    .date { font-size:13px; white-space:nowrap; }
+    .empty { color:var(--muted); text-align:center; padding:32px 12px; }
+    dialog { width:min(calc(100% - 32px), 430px); border:0; border-radius:16px; padding:22px; box-shadow:0 18px 60px #0003; }
+    dialog::backdrop { background:#11182788; }
+    dialog h2 { margin:0 0 18px; font-size:20px; }
+    label { display:block; font-size:14px; font-weight:600; margin:14px 0 6px; }
+    input[type="text"], select { width:100%; padding:12px; border:1px solid #cbd5e1; border-radius:9px; font:inherit; font-size:16px; background:white; }
+    .actions { display:flex; justify-content:flex-end; gap:9px; margin-top:22px; }
+    .master-list { list-style:none; padding:0; margin:0; }
+    .master-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); }
+    .master-list li:last-child { border-bottom:0; }
+    .master-list button { padding:7px 10px; }
+    .hint { color:var(--muted); font-size:12px; margin:14px 2px 0; line-height:1.6; }
+    @media (max-width:480px) { main { padding-top:18px; } h1 { font-size:22px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>買い物リスト</h1>
+      <button class="primary" id="openAdd">＋ 追加</button>
+    </header>
+    <div class="toolbar">
+      <button class="secondary" id="openShops">店マスタ管理</button>
+    </div>
+    <div class="table-wrap">
+      <table aria-label="買い物リスト">
+        <thead>
+          <tr><th class="check-cell">購入</th><th>商品</th><th>店</th><th>購入日</th></tr>
+        </thead>
+        <tbody id="listBody">
+          <tr><td class="empty" colspan="4">まだ商品がありません。「追加」から登録してください。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。チェックを外すと購入日は空欄に戻ります。データはこのiPhoneのブラウザ内に保存されます。</p>
+  </main>
+
+  <dialog id="addDialog">
+    <form id="addForm">
+      <h2>商品を追加</h2>
+      <label for="product">商品</label>
+      <input id="product" name="product" type="text" maxlength="100" placeholder="例：牛乳" required>
+      <label for="shop">店</label>
+      <select id="shop" name="shop" required></select>
+      <div class="actions">
+        <button type="button" class="secondary" id="cancelAdd">キャンセル</button>
+        <button type="submit" class="primary">追加する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="shopsDialog">
+    <h2>店マスタ管理</h2>
+    <form id="shopForm">
+      <label for="newShop">店名を追加</label>
+      <input id="newShop" name="newShop" type="text" maxlength="60" placeholder="例：イオン" required>
+      <div class="actions">
+        <button type="submit" class="primary">店を登録</button>
+      </div>
+    </form>
+    <label>登録済みの店</label>
+    <ul class="master-list" id="shopList"></ul>
+    <div class="actions">
+      <button type="button" class="secondary" id="closeShops">閉じる</button>
+    </div>
+  </dialog>
+
+  <script>
+    const ITEMS_KEY = "shopping-list-items-v1";
+    const SHOPS_KEY = "shopping-list-shops-v1";
+    const listBody = document.getElementById("listBody");
+    const addDialog = document.getElementById("addDialog");
+    const shopsDialog = document.getElementById("shopsDialog");
+    const addForm = document.getElementById("addForm");
+    const shopForm = document.getElementById("shopForm");
+
+    function readArray(key, fallback = []) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || "null");
+        return Array.isArray(value) ? value : fallback;
+      } catch { return fallback; }
+    }
+
+    // 旧版の買い物データ（商品・店・購入日）もそのまま読み込みます。
+    let items = readArray(ITEMS_KEY).map(item => ({
+      product: String(item.product || ""),
+      shop: String(item.shop || ""),
+      purchaseDate: String(item.purchaseDate || ""),
+      purchased: Boolean(item.purchased || item.purchaseDate)
+    }));
+    let shops = readArray(SHOPS_KEY);
+
+    // 旧版で登録済みの店名も店マスタに取り込みます。
+    for (const item of items) {
+      if (item.shop && !shops.includes(item.shop)) shops.push(item.shop);
+    }
+    shops = [...new Set(shops.map(s => String(s).trim()).filter(Boolean))];
+
+    function saveItems() { localStorage.setItem(ITEMS_KEY, JSON.stringify(items)); }
+    function saveShops() { localStorage.setItem(SHOPS_KEY, JSON.stringify(shops)); }
+
+    function formatDateTime(date) {
+      return new Intl.DateTimeFormat("ja-JP", {
+        year:"numeric", month:"2-digit", day:"2-digit",
+        hour:"2-digit", minute:"2-digit", second:"2-digit",
+        hour12:false
+      }).format(date);
+    }
+
+    function render() {
+      listBody.replaceChildren();
+      if (!items.length) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 4; cell.className = "empty";
+        cell.textContent = "まだ商品がありません。「追加」から登録してください。";
+        row.append(cell); listBody.append(row); return;
+      }
+      items.forEach((item, index) => {
+        const row = document.createElement("tr");
+        if (item.purchased) row.classList.add("purchased");
+
+        const checkCell = document.createElement("td");
+        checkCell.className = "check-cell";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(item.purchased);
+        checkbox.setAttribute("aria-label", item.product + "を購入済みにする");
+        checkbox.addEventListener("change", () => {
+          item.purchased = checkbox.checked;
+          item.purchaseDate = item.purchased ? formatDateTime(new Date()) : "";
+          saveItems(); render();
+        });
+        checkCell.append(checkbox);
+
+        const productCell = document.createElement("td");
+        productCell.className = "product-name";
+        productCell.textContent = item.product;
+        const shopCell = document.createElement("td");
+        shopCell.textContent = item.shop;
+        const dateCell = document.createElement("td");
+        dateCell.className = "date";
+        dateCell.textContent = item.purchaseDate || "";
+
+        row.append(checkCell, productCell, shopCell, dateCell);
+        listBody.append(row);
+      });
+    }
+
+    function renderShopOptions() {
+      const select = document.getElementById("shop");
+      select.replaceChildren();
+      const placeholder = document.createElement("option");
+      placeholder.value = ""; placeholder.textContent = "店を選択してください";
+      placeholder.disabled = true; placeholder.selected = true;
+      select.append(placeholder);
+      shops.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name; option.textContent = name;
+        select.append(option);
+      });
+      select.disabled = shops.length === 0;
+    }
+
+    function renderShopMaster() {
+      const list = document.getElementById("shopList");
+      list.replaceChildren();
+      if (!shops.length) {
+        const li = document.createElement("li");
+        li.textContent = "店が登録されていません。上から追加してください。";
+        list.append(li); return;
+      }
+      shops.forEach((name, index) => {
+        const li = document.createElement("li");
+        const span = document.createElement("span"); span.textContent = name;
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.className = "secondary"; remove.textContent = "削除";
+        remove.addEventListener("click", () => {
+          if (items.some(item => item.shop === name)) {
+            alert("この店を使っている商品があるため削除できません。先に商品データを整理してください。");
+            return;
+          }
+          shops.splice(index, 1); saveShops(); renderShopMaster(); renderShopOptions();
+        });
+        li.append(span, remove); list.append(li);
+      });
+    }
+
+    document.getElementById("openAdd").addEventListener("click", () => {
+      renderShopOptions();
+      if (!shops.length) {
+        alert("先に「店マスタ管理」から店を登録してください。");
+        shopsDialog.showModal(); document.getElementById("newShop").focus();
+        return;
+      }
+      addForm.reset(); renderShopOptions(); addDialog.showModal();
+      document.getElementById("product").focus();
+    });
+    document.getElementById("cancelAdd").addEventListener("click", () => addDialog.close());
+    addForm.addEventListener("submit", event => {
+      event.preventDefault();
+      const product = addForm.elements.product.value.trim();
+      const shop = addForm.elements.shop.value;
+      if (!product || !shop || !shops.includes(shop)) return;
+      items.push({ product, shop, purchaseDate:"", purchased:false });
+      saveItems(); render(); addDialog.close();
+    });
+
+    document.getElementById("openShops").addEventListener("click", () => {
+      renderShopMaster(); shopsDialog.showModal();
+    });
+    document.getElementById("closeShops").addEventListener("click", () => shopsDialog.close());
+    shopForm.addEventListener("submit", event => {
+      event.preventDefault();
+      const name = shopForm.elements.newShop.value.trim();
+      if (!name) return;
+      if (shops.includes(name)) { alert("その店はすでに登録されています。"); return; }
+      shops.push(name); shops.sort((a,b) => a.localeCompare(b, "ja"));
+      saveShops(); shopForm.reset(); renderShopMaster(); renderShopOptions();
+    });
+
+    saveItems(); saveShops(); render();
+  </script>
+</body>
+</html>
+
     }
     main { max-width:760px; margin:0 auto; padding:24px 0 40px; }
     header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:20px; }
