@@ -156,16 +156,27 @@
       }).format(date);
     }
 
-    // 購入日ありは新しい順。購入日なしは商品名の五十音順で後ろに表示。
+    // 購入日なしを上位に商品名順、購入日ありを下位に新しい順で表示。
     function sortedItems() {
       return items.map((item, originalIndex) => ({ item, originalIndex }))
         .sort((a, b) => {
           const aDate = a.item.purchaseDate || "";
           const bDate = b.item.purchaseDate || "";
-          if (aDate && bDate) return bDate.localeCompare(aDate, "ja") || a.item.product.localeCompare(b.item.product, "ja");
-          if (aDate) return -1;
-          if (bDate) return 1;
-          return a.item.product.localeCompare(b.item.product, "ja") || a.originalIndex - b.originalIndex;
+
+          // 購入日が未入力の行を先に表示
+          if (!aDate && bDate) return -1;
+          if (aDate && !bDate) return 1;
+
+          // 両方とも未入力なら商品名順
+          if (!aDate && !bDate) {
+            return a.item.product.localeCompare(b.item.product, "ja")
+              || a.originalIndex - b.originalIndex;
+          }
+
+          // 両方とも入力済みなら購入日の新しい順
+          return bDate.localeCompare(aDate, "ja")
+            || a.item.product.localeCompare(b.item.product, "ja")
+            || a.originalIndex - b.originalIndex;
         });
     }
 
