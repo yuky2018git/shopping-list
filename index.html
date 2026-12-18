@@ -65,7 +65,7 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。右端の削除欄にチェックを入れ、「チェックした行を削除」を押すと削除できます。データはこのiPhoneのブラウザ内に保存されます。</p>
+    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。購入済みのチェックを外すときは確認ダイアログを表示し、確認後に購入日を消去します。右端の削除欄にチェックを入れ、「チェックした行を削除」を押すと削除できます。データはこのiPhoneのブラウザ内に保存されます。</p>
   </main>
 
   <dialog id="addDialog">
@@ -103,6 +103,15 @@
     </div>
   </dialog>
 
+  <dialog id="confirmUnpurchaseDialog">
+    <h2>購入済み解除の確認</h2>
+    <p id="unpurchaseMessage">購入済みチェックを外しますか？購入日は空欄になります。</p>
+    <div class="actions">
+      <button type="button" class="secondary" id="cancelUnpurchase">キャンセル</button>
+      <button type="button" class="danger" id="confirmUnpurchase">チェックを外す</button>
+    </div>
+  </dialog>
+
   <script>
     const ITEMS_KEY = "shopping-list-items-v1";
     const SHOPS_KEY = "shopping-list-shops-v1";
@@ -110,7 +119,9 @@
     const addDialog = document.getElementById("addDialog");
     const shopsDialog = document.getElementById("shopsDialog");
     const confirmDeleteDialog = document.getElementById("confirmDeleteDialog");
+    const confirmUnpurchaseDialog = document.getElementById("confirmUnpurchaseDialog");
     const addForm = document.getElementById("addForm");
+    let pendingUnpurchaseIndex = null;
     const shopForm = document.getElementById("shopForm");
     const deleteSelectedButton = document.getElementById("deleteSelected");
     let selectedForDeletion = new Set();
@@ -181,9 +192,19 @@
         purchaseCheckbox.checked = Boolean(item.purchased);
         purchaseCheckbox.setAttribute("aria-label", item.product + "を購入済みにする");
         purchaseCheckbox.addEventListener("change", () => {
-          item.purchased = purchaseCheckbox.checked;
-          item.purchaseDate = item.purchased ? formatDateTime(new Date()) : "";
-          saveItems(); render();
+          if (purchaseCheckbox.checked) {
+            // 購入済みにするときは、その時点の日時を記録します。
+            item.purchased = true;
+            item.purchaseDate = formatDateTime(new Date());
+            saveItems();
+            render();
+          } else {
+            // 購入済みチェックを外す前に確認します。
+            pendingUnpurchaseIndex = originalIndex;
+            document.getElementById("unpurchaseMessage").textContent =
+              `「${item.product}」の購入済みチェックを外しますか？購入日は空欄になります。`;
+            confirmUnpurchaseDialog.showModal();
+          }
         });
         purchaseCell.append(purchaseCheckbox);
 
@@ -306,6 +327,23 @@
       }
       selectedForDeletion.clear();
       saveItems(); render(); confirmDeleteDialog.close();
+    });
+
+    document.getElementById("cancelUnpurchase").addEventListener("click", () => {
+      // キャンセル時はデータを変更せず、チェック状態を元に戻します。
+      pendingUnpurchaseIndex = null;
+      confirmUnpurchaseDialog.close();
+      render();
+    });
+    document.getElementById("confirmUnpurchase").addEventListener("click", () => {
+      if (pendingUnpurchaseIndex !== null && items[pendingUnpurchaseIndex]) {
+        items[pendingUnpurchaseIndex].purchased = false;
+        items[pendingUnpurchaseIndex].purchaseDate = "";
+        saveItems();
+      }
+      pendingUnpurchaseIndex = null;
+      confirmUnpurchaseDialog.close();
+      render();
     });
 
     saveItems(); saveShops(); render();
