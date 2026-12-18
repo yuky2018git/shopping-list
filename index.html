@@ -77,7 +77,10 @@
     </header>
     <div class="toolbar">
       <button class="secondary" id="openShops">店マスタ管理</button>
+      <button class="secondary" id="backupData">データをバックアップ</button>
+      <button class="secondary" id="restoreData">バックアップから復旧</button>
       <button class="danger" id="deleteSelected" disabled>チェックした行を削除</button>
+      <input id="restoreFile" type="file" accept=".json,application/json" hidden>
     </div>
     <div class="table-wrap">
       <table aria-label="買い物リスト">
@@ -89,7 +92,7 @@
         </tbody>
       </table>
     </div>
-    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。購入済みのチェックを外すときは確認ダイアログを表示し、確認後に購入日を消去します。右端の削除欄にチェックを入れ、「チェックした行を削除」を押すと削除できます。データはこのiPhoneのブラウザ内に保存されます。</p>
+    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。購入済みのチェックを外すときは確認ダイアログを表示し、確認後に購入日を消去します。右端の削除欄にチェックを入れ、「チェックした行を削除」を押すと削除できます。データはこのiPhoneのブラウザ内に保存されます。定期的にバックアップを保存してください。</p>
   </main>
 
   <dialog id="addDialog">
@@ -408,6 +411,87 @@
       pendingUnpurchaseIndex = null;
       confirmUnpurchaseDialog.close();
       render();
+    });
+
+    // 商品データと店マスターを1つのJSONファイルにまとめて保存します。
+    document.getElementById("backupData").addEventListener("click", async () => {
+      const backup = {
+        app: "iphone-shopping-list",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        items: items,
+        shops: shops
+      };
+      const json = JSON.stringify(backup, null, 2);
+      const filename = `買い物リスト_backup_${new Date().toISOString().slice(0,10)}.json`;
+      const file = new File([json], filename, { type: "application/json" });
+      try {
+        // iPhoneでは共有メニューから「ファイルに保存」を選べます。
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: "買い物リストのバックアップ" });
+        } else {
+          const url = URL.createObjectURL(file);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          alert("バックアップファイルを保存しました。保存先を確認してください。");
+        }
+      } catch (error) {
+        if (error.name !== "AbortError") alert("バックアップを作成できませんでした。もう一度お試しください。");
+      }
+    });
+
+    const restoreFile = document.getElementById("restoreFile");
+    document.getElementById("restoreData").addEventListener("click", () => restoreFile.click());
+    restoreFile.addEventListener("change", async () => {
+      const file = restoreFile.files && restoreFile.files[0];
+      if (!file) return;
+      try {
+        const backup = JSON.parse(await file.text());
+        const validItems = backup && backup.app === "iphone-shopping-list"
+          && backup.version === 1 && Array.isArray(backup.items)
+          && Array.isArray(backup.shops);
+        if (!validItems) {
+          alert("このバックアップファイルは読み込めません。買い物リストのバックアップファイルを選択してください。");
+          return;
+        }
+        const restoredItems = backup.items.map(item => {
+          if (!item || typeof item !== "object" || typeof item.product !== "string"
+              || typeof item.shop !== "string") throw new Error("invalid item");
+          return {
+            product: item.product,
+            shop: item.shop,
+            purchaseDate: typeof item.purchaseDate === "string" ? item.purchaseDate : "",
+            purchased: Boolean(item.purchased || item.purchaseDate)
+          };
+        });
+        const restoredShops = [...new Set(backup.shops
+          .filter(shop => typeof shop === "string")
+          .map(shop => shop.trim()).filter(Boolean))];
+        // 商品に登録された店名も店マスターに補完します。
+        restoredItems.forEach(item => {
+          if (item.shop && !restoredShops.includes(item.shop)) restoredShops.push(item.shop);
+        });
+        if (!confirm(`バックアップの内容で現在のデータを置き換えます。\\n商品 ${restoredItems.length} 件、店 ${restoredShops.length} 件を復旧します。\\n現在のデータは上書きされます。よろしいですか？`)) return;
+        items = restoredItems;
+        shops = restoredShops;
+        selectedForDeletion.clear();
+        saveItems();
+        saveShops();
+        renderShopOptions();
+        renderShopFilter();
+        renderShopMaster();
+        render();
+        alert("バックアップから復旧しました。");
+      } catch (error) {
+        alert("ファイルを読み込めませんでした。正しいバックアップファイルか確認してください。");
+      } finally {
+        restoreFile.value = "";
+      }
     });
 
     shopFilter.addEventListener("change", render);
