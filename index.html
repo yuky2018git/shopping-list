@@ -6,27 +6,25 @@
   <meta name="theme-color" content="#f7f8fa">
   <title>買い物リスト</title>
   <style>
-    :root { color-scheme: light; --accent:#2563eb; --line:#e5e7eb; --muted:#6b7280; }
+    :root { color-scheme: light; --accent:#2563eb; --danger:#dc2626; --line:#e5e7eb; --muted:#6b7280; }
     * { box-sizing:border-box; }
-    body {
-      margin:0; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
-      background:#f7f8fa; color:#172033;
-      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    }
-    main { max-width:820px; margin:0 auto; padding:24px 0 40px; }
+    body { margin:0; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); background:#f7f8fa; color:#172033; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { max-width:900px; margin:0 auto; padding:24px 0 40px; }
     header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
     h1 { font-size:25px; margin:0; }
     button { border:0; border-radius:10px; padding:11px 15px; font-size:14px; font-weight:600; cursor:pointer; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
     .primary { color:white; background:var(--accent); }
     .secondary { color:#273244; background:#eef0f3; }
+    .danger { color:white; background:var(--danger); }
     .toolbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
     .table-wrap { overflow-x:auto; background:white; border:1px solid var(--line); border-radius:14px; }
-    table { width:100%; border-collapse:collapse; min-width:480px; }
+    table { width:100%; border-collapse:collapse; min-width:550px; }
     th, td { text-align:left; padding:13px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
     th { font-size:13px; color:#4b5563; background:#f9fafb; white-space:nowrap; }
     td { font-size:15px; }
     tbody tr:last-child td { border-bottom:0; }
-    .check-cell { width:44px; text-align:center; }
+    .check-cell { width:48px; text-align:center; }
     input[type="checkbox"] { width:22px; height:22px; accent-color:var(--accent); cursor:pointer; vertical-align:middle; }
     .purchased td:not(.check-cell) { color:#8b93a1; }
     .purchased .product-name { text-decoration:line-through; }
@@ -34,7 +32,8 @@
     .empty { color:var(--muted); text-align:center; padding:32px 12px; }
     dialog { width:min(calc(100% - 32px), 430px); border:0; border-radius:16px; padding:22px; box-shadow:0 18px 60px #0003; }
     dialog::backdrop { background:#11182788; }
-    dialog h2 { margin:0 0 18px; font-size:20px; }
+    dialog h2 { margin:0 0 14px; font-size:20px; }
+    dialog p { line-height:1.55; }
     label { display:block; font-size:14px; font-weight:600; margin:14px 0 6px; }
     input[type="text"], select { width:100%; padding:12px; border:1px solid #cbd5e1; border-radius:9px; font:inherit; font-size:16px; background:white; }
     .actions { display:flex; justify-content:flex-end; gap:9px; margin-top:22px; }
@@ -54,18 +53,19 @@
     </header>
     <div class="toolbar">
       <button class="secondary" id="openShops">店マスタ管理</button>
+      <button class="danger" id="deleteSelected" disabled>チェックした行を削除</button>
     </div>
     <div class="table-wrap">
       <table aria-label="買い物リスト">
         <thead>
-          <tr><th class="check-cell">購入</th><th>商品</th><th>店</th><th>購入日</th></tr>
+          <tr><th class="check-cell">購入</th><th>商品</th><th>店</th><th>購入日</th><th class="check-cell">削除</th></tr>
         </thead>
         <tbody id="listBody">
-          <tr><td class="empty" colspan="4">まだ商品がありません。「追加」から登録してください。</td></tr>
+          <tr><td class="empty" colspan="5">まだ商品がありません。「追加」から登録してください。</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。チェックを外すと購入日は空欄に戻ります。データはこのiPhoneのブラウザ内に保存されます。</p>
+    <p class="hint">購入欄にチェックを入れると購入済みになり、その時点の日時を記録します。右端の削除欄にチェックを入れ、「チェックした行を削除」を押すと削除できます。データはこのiPhoneのブラウザ内に保存されます。</p>
   </main>
 
   <dialog id="addDialog">
@@ -87,14 +87,19 @@
     <form id="shopForm">
       <label for="newShop">店名を追加</label>
       <input id="newShop" name="newShop" type="text" maxlength="60" placeholder="例：イオン" required>
-      <div class="actions">
-        <button type="submit" class="primary">店を登録</button>
-      </div>
+      <div class="actions"><button type="submit" class="primary">店を登録</button></div>
     </form>
     <label>登録済みの店</label>
     <ul class="master-list" id="shopList"></ul>
+    <div class="actions"><button type="button" class="secondary" id="closeShops">閉じる</button></div>
+  </dialog>
+
+  <dialog id="confirmDeleteDialog">
+    <h2>削除の確認</h2>
+    <p id="deleteMessage">チェックした商品を削除します。よろしいですか？</p>
     <div class="actions">
-      <button type="button" class="secondary" id="closeShops">閉じる</button>
+      <button type="button" class="secondary" id="cancelDelete">キャンセル</button>
+      <button type="button" class="danger" id="confirmDelete">削除する</button>
     </div>
   </dialog>
 
@@ -104,8 +109,11 @@
     const listBody = document.getElementById("listBody");
     const addDialog = document.getElementById("addDialog");
     const shopsDialog = document.getElementById("shopsDialog");
+    const confirmDeleteDialog = document.getElementById("confirmDeleteDialog");
     const addForm = document.getElementById("addForm");
     const shopForm = document.getElementById("shopForm");
+    const deleteSelectedButton = document.getElementById("deleteSelected");
+    let selectedForDeletion = new Set();
 
     function readArray(key, fallback = []) {
       try {
@@ -114,7 +122,7 @@
       } catch { return fallback; }
     }
 
-    // 旧版の買い物データ（商品・店・購入日）もそのまま読み込みます。
+    // 以前のバージョンのデータ形式も引き継ぎます。
     let items = readArray(ITEMS_KEY).map(item => ({
       product: String(item.product || ""),
       shop: String(item.shop || ""),
@@ -122,8 +130,6 @@
       purchased: Boolean(item.purchased || item.purchaseDate)
     }));
     let shops = readArray(SHOPS_KEY);
-
-    // 旧版で登録済みの店名も店マスタに取り込みます。
     for (const item of items) {
       if (item.shop && !shops.includes(item.shop)) shops.push(item.shop);
     }
@@ -135,49 +141,82 @@
     function formatDateTime(date) {
       return new Intl.DateTimeFormat("ja-JP", {
         year:"numeric", month:"2-digit", day:"2-digit",
-        hour:"2-digit", minute:"2-digit", second:"2-digit",
-        hour12:false
+        hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false
       }).format(date);
+    }
+
+    // 購入日ありは新しい順。購入日なしは商品名の五十音順で後ろに表示。
+    function sortedItems() {
+      return items.map((item, originalIndex) => ({ item, originalIndex }))
+        .sort((a, b) => {
+          const aDate = a.item.purchaseDate || "";
+          const bDate = b.item.purchaseDate || "";
+          if (aDate && bDate) return bDate.localeCompare(aDate, "ja") || a.item.product.localeCompare(b.item.product, "ja");
+          if (aDate) return -1;
+          if (bDate) return 1;
+          return a.item.product.localeCompare(b.item.product, "ja") || a.originalIndex - b.originalIndex;
+        });
     }
 
     function render() {
       listBody.replaceChildren();
-      if (!items.length) {
+      const ordered = sortedItems();
+      if (!ordered.length) {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
-        cell.colSpan = 4; cell.className = "empty";
+        cell.colSpan = 5; cell.className = "empty";
         cell.textContent = "まだ商品がありません。「追加」から登録してください。";
-        row.append(cell); listBody.append(row); return;
+        row.append(cell); listBody.append(row);
+        deleteSelectedButton.disabled = true;
+        return;
       }
-      items.forEach((item, index) => {
+      ordered.forEach(({ item, originalIndex }) => {
         const row = document.createElement("tr");
         if (item.purchased) row.classList.add("purchased");
 
-        const checkCell = document.createElement("td");
-        checkCell.className = "check-cell";
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = Boolean(item.purchased);
-        checkbox.setAttribute("aria-label", item.product + "を購入済みにする");
-        checkbox.addEventListener("change", () => {
-          item.purchased = checkbox.checked;
+        const purchaseCell = document.createElement("td");
+        purchaseCell.className = "check-cell";
+        const purchaseCheckbox = document.createElement("input");
+        purchaseCheckbox.type = "checkbox";
+        purchaseCheckbox.checked = Boolean(item.purchased);
+        purchaseCheckbox.setAttribute("aria-label", item.product + "を購入済みにする");
+        purchaseCheckbox.addEventListener("change", () => {
+          item.purchased = purchaseCheckbox.checked;
           item.purchaseDate = item.purchased ? formatDateTime(new Date()) : "";
           saveItems(); render();
         });
-        checkCell.append(checkbox);
+        purchaseCell.append(purchaseCheckbox);
 
         const productCell = document.createElement("td");
-        productCell.className = "product-name";
-        productCell.textContent = item.product;
-        const shopCell = document.createElement("td");
-        shopCell.textContent = item.shop;
+        productCell.className = "product-name"; productCell.textContent = item.product;
+        const shopCell = document.createElement("td"); shopCell.textContent = item.shop;
         const dateCell = document.createElement("td");
-        dateCell.className = "date";
-        dateCell.textContent = item.purchaseDate || "";
+        dateCell.className = "date"; dateCell.textContent = item.purchaseDate || "";
 
-        row.append(checkCell, productCell, shopCell, dateCell);
+        const deleteCell = document.createElement("td");
+        deleteCell.className = "check-cell";
+        const deleteCheckbox = document.createElement("input");
+        deleteCheckbox.type = "checkbox";
+        deleteCheckbox.checked = selectedForDeletion.has(originalIndex);
+        deleteCheckbox.setAttribute("aria-label", item.product + "を削除対象にする");
+        deleteCheckbox.addEventListener("change", () => {
+          if (deleteCheckbox.checked) selectedForDeletion.add(originalIndex);
+          else selectedForDeletion.delete(originalIndex);
+          updateDeleteButton();
+        });
+        deleteCell.append(deleteCheckbox);
+
+        row.append(purchaseCell, productCell, shopCell, dateCell, deleteCell);
         listBody.append(row);
       });
+      updateDeleteButton();
+    }
+
+    function updateDeleteButton() {
+      deleteSelectedButton.disabled = selectedForDeletion.size === 0;
+      deleteSelectedButton.textContent = selectedForDeletion.size
+        ? `チェックした ${selectedForDeletion.size} 件を削除`
+        : "チェックした行を削除";
     }
 
     function renderShopOptions() {
@@ -189,8 +228,7 @@
       select.append(placeholder);
       shops.forEach(name => {
         const option = document.createElement("option");
-        option.value = name; option.textContent = name;
-        select.append(option);
+        option.value = name; option.textContent = name; select.append(option);
       });
       select.disabled = shops.length === 0;
     }
@@ -223,8 +261,8 @@
       renderShopOptions();
       if (!shops.length) {
         alert("先に「店マスタ管理」から店を登録してください。");
-        shopsDialog.showModal(); document.getElementById("newShop").focus();
-        return;
+        renderShopMaster(); shopsDialog.showModal();
+        document.getElementById("newShop").focus(); return;
       }
       addForm.reset(); renderShopOptions(); addDialog.showModal();
       document.getElementById("product").focus();
@@ -236,6 +274,7 @@
       const shop = addForm.elements.shop.value;
       if (!product || !shop || !shops.includes(shop)) return;
       items.push({ product, shop, purchaseDate:"", purchased:false });
+      selectedForDeletion.clear();
       saveItems(); render(); addDialog.close();
     });
 
@@ -250,6 +289,23 @@
       if (shops.includes(name)) { alert("その店はすでに登録されています。"); return; }
       shops.push(name); shops.sort((a,b) => a.localeCompare(b, "ja"));
       saveShops(); shopForm.reset(); renderShopMaster(); renderShopOptions();
+    });
+
+    deleteSelectedButton.addEventListener("click", () => {
+      if (!selectedForDeletion.size) return;
+      const count = selectedForDeletion.size;
+      document.getElementById("deleteMessage").textContent =
+        `選択した ${count} 件の商品を削除します。この操作は取り消せません。よろしいですか？`;
+      confirmDeleteDialog.showModal();
+    });
+    document.getElementById("cancelDelete").addEventListener("click", () => confirmDeleteDialog.close());
+    document.getElementById("confirmDelete").addEventListener("click", () => {
+      const indexes = [...selectedForDeletion].sort((a,b) => b-a);
+      for (const index of indexes) {
+        if (index >= 0 && index < items.length) items.splice(index, 1);
+      }
+      selectedForDeletion.clear();
+      saveItems(); render(); confirmDeleteDialog.close();
     });
 
     saveItems(); saveShops(); render();
