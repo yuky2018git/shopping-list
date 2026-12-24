@@ -310,9 +310,13 @@
         purchaseCheckbox.setAttribute("aria-label", item.product + "を購入済みにする");
         purchaseCheckbox.addEventListener("change", () => {
           if (purchaseCheckbox.checked) {
-            // 購入済みにするときは、その時点の日時を記録します。
-            item.purchased = true;
-            item.purchaseDate = formatDateTime(new Date());
+            // 同じ商品名の行にもチェックを付けます。
+            // 購入日を記録するのは、今回操作した行だけです。
+            const purchaseTime = formatDateTime(new Date());
+            items.forEach((sameItem) => {
+              if (sameItem.product === item.product) sameItem.purchased = true;
+            });
+            item.purchaseDate = purchaseTime;
             saveItems();
             render();
           } else {
@@ -454,8 +458,20 @@
     });
     document.getElementById("confirmUnpurchase").addEventListener("click", () => {
       if (pendingUnpurchaseIndex !== null && items[pendingUnpurchaseIndex]) {
-        items[pendingUnpurchaseIndex].purchased = false;
-        items[pendingUnpurchaseIndex].purchaseDate = "";
+        const target = items[pendingUnpurchaseIndex];
+        const productName = target.product;
+        const hadPurchaseDate = Boolean(target.purchaseDate);
+        target.purchased = false;
+        target.purchaseDate = "";
+        // 購入日が入っていた行を解除した場合、同じ商品名で
+        // 購入日が空欄の行も未購入に戻します。
+        if (hadPurchaseDate) {
+          items.forEach((sameItem) => {
+            if (sameItem.product === productName && !sameItem.purchaseDate) {
+              sameItem.purchased = false;
+            }
+          });
+        }
         saveItems();
       }
       pendingUnpurchaseIndex = null;
