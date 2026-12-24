@@ -242,26 +242,32 @@
       return value;
     }
 
-    // 購入日なしを上位に商品名順、購入日ありを下位に新しい順で表示。
+    // 並び順：
+    // 1) 未購入（チェックなし）…商品名・店名順
+    // 2) 購入済みかつ購入日あり…購入日の新しい順
+    // 3) 購入済みかつ購入日なし…商品名・店名順
     function sortedItems() {
+      const group = item => {
+        if (!item.purchased) return 1;
+        if (item.purchaseDate) return 2;
+        return 3;
+      };
+
       return items.map((item, originalIndex) => ({ item, originalIndex }))
         .sort((a, b) => {
-          const aDate = a.item.purchaseDate || "";
-          const bDate = b.item.purchaseDate || "";
+          const aGroup = group(a.item);
+          const bGroup = group(b.item);
+          if (aGroup !== bGroup) return aGroup - bGroup;
 
-          // 購入日が未入力の行を先に表示
-          if (!aDate && bDate) return -1;
-          if (aDate && !bDate) return 1;
-
-          // 両方とも未入力なら商品名順
-          if (!aDate && !bDate) {
-            return a.item.product.localeCompare(b.item.product, "ja")
-              || a.originalIndex - b.originalIndex;
+          // 2) 購入日があるグループは新しい日付を先にする
+          if (aGroup === 2) {
+            const dateOrder = b.item.purchaseDate.localeCompare(a.item.purchaseDate, "ja");
+            if (dateOrder !== 0) return dateOrder;
           }
 
-          // 両方とも入力済みなら購入日の新しい順
-          return bDate.localeCompare(aDate, "ja")
-            || a.item.product.localeCompare(b.item.product, "ja")
+          // 1) と 3) は商品名、次に店名の順
+          return a.item.product.localeCompare(b.item.product, "ja")
+            || a.item.shop.localeCompare(b.item.shop, "ja")
             || a.originalIndex - b.originalIndex;
         });
     }
